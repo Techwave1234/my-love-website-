@@ -2040,18 +2040,16 @@
       if (pinWrap) pinWrap.hidden = false;
     }
     function showExpired() {
-      if (title) title.textContent = 'Access ended';
-      if (msg) msg.textContent = 'This page was available once and is now closed.';
+      if (title) title.textContent = 'Locked';
+      if (msg) msg.textContent = 'Please wait for the day to come.';
       if (cd) cd.hidden = true;
       if (pinWrap) pinWrap.hidden = true;
     }
     function showPinOrExpired() {
       if (isExpired()) { showExpired(); }
       else if (isUsed()) {
-        var at = getUnlockAt();
-        var rem = at + DURATION - Date.now();
-        if (rem > 0) { unlockFor(rem); }
-        else { markExpired(); showExpired(); }
+        markExpired();
+        showExpired();
       } else {
         showPin();
       }
@@ -2065,10 +2063,9 @@
         showExpired();
         if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
       } else if (isUsed()) {
-        var at = getUnlockAt();
-        var rem = at + DURATION - Date.now();
-        if (rem > 0) { unlockFor(rem); }
-        else { markExpired(); showExpired(); if (music) { try { music.pause(); } catch (e) {} music.muted = true; } }
+        markExpired();
+        showExpired();
+        if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
       } else {
         showPin();
         if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
