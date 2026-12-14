@@ -1778,9 +1778,9 @@
      create the 'wishes' table using supabase_wishes.sql, and flip
      USE_SUPABASE to true. Until then the wall stays on localStorage.
      ============================================================ */
-  var SUPABASE_URL = '';
-  var SUPABASE_ANON_KEY = '';
-  var USE_SUPABASE = false;
+  var SUPABASE_URL = 'https://kiipbtdsoftjxhrophjn.supabase.co';
+  var SUPABASE_ANON_KEY = 'sb_publishable_hWMECFOTB8ltUfljEbcOvQ_Gj81A25K';
+  var USE_SUPABASE = true;
   var supabaseClient = null;
   try {
     if (USE_SUPABASE && SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) {
@@ -1816,6 +1816,24 @@
   }
 
   var wishes = loadWishes();
+
+  // Optional Supabase sync: load newest wishes from the cloud when enabled.
+  function mapRow(r) {
+    return { name: r.name, text: r.text, date: r.date || (r.created_at ? new Date(r.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'April 17') };
+  }
+  async function loadWishesFromSupabase() {
+    if (!supabaseClient) return;
+    try {
+      var res = await supabaseClient.from('wishes').select('name,text,date,created_at').order('created_at', { ascending: false }).limit(100);
+      if (res.error) throw res.error;
+      if (Array.isArray(res.data) && res.data.length) {
+        wishes = res.data.map(mapRow);
+        saveWishes();
+        renderWishes();
+      }
+    } catch (e) { /* keep local wishes */ }
+  }
+  loadWishesFromSupabase();
   var wishList = $('#wishList');
   var wishCount = $('#wishCount');
   var wishForm = $('#wishForm');
@@ -1869,7 +1887,7 @@
 
   textInput.addEventListener('input', updateCounter);
 
-  wishForm.addEventListener('submit', function (e) {
+  wishForm.addEventListener('submit', async function (e) {
     e.preventDefault();
 
     var name = nameInput.value.trim().replace(/\s+/g, ' ');
@@ -1891,12 +1909,21 @@
       return;
     }
 
-    wishes.unshift({
+    var newWish = {
       name: name.slice(0, 40),
       text: text.slice(0, 280),
       date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    });
+    };
 
+    if (supabaseClient) {
+      try {
+        var ins = await supabaseClient.from('wishes').insert({ name: newWish.name, text: newWish.text, date: newWish.date }).select();
+        if (ins.error) throw ins.error;
+        if (Array.isArray(ins.data) && ins.data.length) newWish = mapRow(ins.data[0]);
+      } catch (e) { /* fall back to local */ }
+    }
+
+    wishes.unshift(newWish);
     saveWishes();
     renderWishes();
     wishForm.reset();
