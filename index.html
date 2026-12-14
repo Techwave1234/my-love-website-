@@ -1792,22 +1792,17 @@
      wish wall
      ============================================================ */
   var STORAGE_KEY = 'ummu-rumman-wishes-v1';
-  var STARTERS = [
-    { name: 'Amina', text: 'Happy 13th, Ummu Rumman! You make every family gathering brighter. Have the best year.', date: 'April 17' },
-    { name: 'Yusuf', text: 'Thirteen at last. Wishing you good grades, good food and a lot of laughs this year. Proud of you.', date: 'April 17' }
-  ];
-
   function loadWishes() {
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return STARTERS.slice();
+      if (!raw) return [];
       var parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return STARTERS.slice();
+      if (!Array.isArray(parsed)) return [];
       return parsed.filter(function (w) {
         return w && typeof w.name === 'string' && typeof w.text === 'string';
       });
     } catch (e) {
-      return STARTERS.slice();
+      return [];
     }
   }
 
