@@ -1965,11 +1965,12 @@
 
   /* ---------- access gate ---------- */
   (function gateInit() {
-    var UNLOCK = 0;
-    var TARGET_UNLOCK = new Date('2027-04-16T00:00:00').getTime();
+    var UNLOCK = 0;                       // 0 => PIN box visible now (testing)
+    var TARGET = new Date('2027-04-16T00:00:00').getTime(); // unlock day
     var PIN = '6953';
     var DURATION = 60000;
     var gate = document.getElementById('gate');
+    if (!gate) return;
     var title = document.getElementById('gateTitle');
     var msg = document.getElementById('gateMsg');
     var cd = document.getElementById('gateCountdown');
@@ -1979,25 +1980,34 @@
     var err = document.getElementById('gateErr');
     var timer = document.getElementById('gateTimer');
     var secs = document.getElementById('gateSecs');
+    var lockedIv = null;
     var expiredIv = null;
-    if (!gate) return;
 
     var USED_KEY = 'ummu-gate-used';
     var UNLOCKAT_KEY = 'ummu-gate-unlockat';
-    var EXPIRED_KEY = 'ummu-gate-expired';
 
-    function isExpired() { try { return window.localStorage.getItem(EXPIRED_KEY) === '1'; } catch (e) { return false; } }
     function isUsed() { try { return window.localStorage.getItem(USED_KEY) === '1'; } catch (e) { return false; } }
     function markUsed() { try { window.localStorage.setItem(USED_KEY, '1'); } catch (e) {} }
-    function markExpired() { try { window.localStorage.setItem(EXPIRED_KEY, '1'); } catch (e) {} }
     function getUnlockAt() { try { var v = window.localStorage.getItem(UNLOCKAT_KEY); return v ? parseInt(v,10) : 0; } catch (e) { return 0; } }
     function setUnlockAt(t) { try { window.localStorage.setItem(UNLOCKAT_KEY, String(t)); } catch (e) {} }
+    function isExpired() { return isUsed() && Date.now() > getUnlockAt() + DURATION; }
+
+    function silence() { if (!music) return; try { music.pause(); } catch (e) {} music.muted = true; }
+    function fmt(ms) {
+      if (ms <= 0) return '0d 0h 0m 0s';
+      var d = Math.floor(ms/86400000);
+      var h = Math.floor(ms/3600000)%24;
+      var m = Math.floor(ms/60000)%60;
+      var s = Math.floor(ms/1000)%60;
+      return d+'d '+h+'h '+m+'m '+s+'s';
+    }
 
     function lock() {
       gateOpen = false;
       document.body.classList.remove('gate-open');
       if (timer) timer.hidden = true;
-      if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
+      if (expiredIv) { clearInterval(expiredIv); expiredIv = null; }
+      silence();
     }
     function unlockFor(ms) {
       gateOpen = true;
@@ -2011,7 +2021,6 @@
         if (secs) secs.textContent = Math.max(0, Math.ceil(left/1000));
         if (left <= 0) {
           clearInterval(iv);
-          markExpired();
           lock();
           showExpired();
         }
@@ -2021,19 +2030,16 @@
     function showLockedUntil() {
       if (title) title.textContent = 'Locked';
       if (msg) msg.textContent = 'This page opens one day before the birthday.';
-      if (cd) { cd.hidden = false; }
+      if (cd) cd.hidden = false;
       if (pinWrap) pinWrap.hidden = true;
       function tick() {
         var diff = UNLOCK - Date.now();
-        if (diff <= 0) { showPinOrExpired(); return; }
-        var d = Math.floor(diff/86400000);
-        var h = Math.floor(diff/3600000)%24;
-        var m = Math.floor(diff/60000)%60;
-        var sec = Math.floor(diff/1000)%60;
-        if (cd) cd.textContent = d+'d '+h+'h '+m+'m '+sec+'s';
+        if (diff <= 0) { if (lockedIv) { clearInterval(lockedIv); lockedIv = null; } showPinOrExpired(); return; }
+        if (cd) cd.textContent = fmt(diff);
       }
       tick();
-      setInterval(tick, 1000);
+      if (lockedIv) clearInterval(lockedIv);
+      lockedIv = setInterval(tick, 1000);
     }
     function showPin() {
       if (title) title.textContent = 'Enter PIN';
@@ -2043,47 +2049,35 @@
     }
     function showExpired() {
       if (title) title.textContent = 'Locked';
-      if (msg) msg.textContent = 'Please wait for the day to come.';
-      if (cd) cd.hidden = false;
-      if (pinWrap) pinWrap.hidden = true;
-      function tick() {
-        var diff = TARGET_UNLOCK - Date.now();
-        if (diff <= 0) { if (cd) cd.textContent = '0d 0h 0m 0s'; return; }
-        var d = Math.floor(diff/86400000);
-        var h = Math.floor(diff/3600000)%24;
-        var m = Math.floor(diff/60000)%60;
-        var sec = Math.floor(diff/1000)%60;
-        if (cd) cd.textContent = d+'d '+h+'h '+m+'m '+sec+'s';
+      var diff = TARGET - Date.now();
+      if (diff <= 0) {
+        if (msg) msg.textContent = 'Access ended.';
+        if (cd) cd.hidden = true;
+      } else {
+        if (msg) msg.textContent = 'Please wait for the day to come.';
+        if (cd) cd.hidden = false;
       }
-      tick();
-      if (expiredIv) clearInterval(expiredIv);
-      expiredIv = setInterval(tick, 1000);
+      if (pinWrap) pinWrap.hidden = true;
+      if (expiredIv) { clearInterval(expiredIv); expiredIv = null; }
+      if (diff > 0) {
+        function tick() { var d = TARGET - Date.now(); if (cd) cd.textContent = fmt(d); if (d <= 0) { if (expiredIv) { clearInterval(expiredIv); expiredIv = null; } showExpired(); } }
+        tick();
+        expiredIv = setInterval(tick, 1000);
+      }
     }
     function showPinOrExpired() {
-      if (isExpired()) { showExpired(); }
-      else if (isUsed()) {
-        markExpired();
-        showExpired();
-      } else {
-        showPin();
-      }
+      if (isUsed()) showExpired(); else showPin();
     }
 
     if (Date.now() < UNLOCK) {
       showLockedUntil();
-      if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
+      silence();
+    } else if (isUsed()) {
+      showExpired();
+      silence();
     } else {
-      if (isExpired()) {
-        showExpired();
-        if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
-      } else if (isUsed()) {
-        markExpired();
-        showExpired();
-        if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
-      } else {
-        showPin();
-        if (music) { try { music.pause(); } catch (e) {} music.muted = true; }
-      }
+      showPin();
+      silence();
     }
 
     if (btn) btn.addEventListener('click', function () {
