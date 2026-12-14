@@ -1966,6 +1966,22 @@
     var DURATION = 60000;
     var gate = document.getElementById('gate');
     if (!gate) return;
+
+    // Birthday-day mode: on April 17, 2027, drop the gate and celebrate.
+    // Add ?bday=1 to the URL to preview this mode at any time.
+    var now = new Date();
+    var isBirthday = (now.getMonth() === 3 && now.getDate() === 17 && now.getFullYear() >= 2027);
+    try { if (/[?&]bday=1(?:&|$)/.test(window.location.search)) isBirthday = true; } catch (e) {}
+    if (isBirthday) {
+      gateOpen = true;
+      document.body.classList.add('gate-open');
+      try { gate.style.display = 'none'; } catch (e) {}
+      try { attemptAutoplay(); } catch (e) {}
+      setTimeout(function () { try { celebrate(); } catch (e) {} }, 1200);
+      setTimeout(function () { try { toast('Happy 13th Birthday, Ummu Rumman!'); } catch (e) {} }, 600);
+      return;
+    }
+
     var title = document.getElementById('gateTitle');
     var msg = document.getElementById('gateMsg');
     var cd = document.getElementById('gateCountdown');
