@@ -1966,6 +1966,7 @@
   /* ---------- access gate ---------- */
   (function gateInit() {
     var UNLOCK = 0;
+    var TARGET_UNLOCK = new Date('2027-04-16T00:00:00').getTime();
     var PIN = '6953';
     var DURATION = 60000;
     var gate = document.getElementById('gate');
@@ -1978,6 +1979,7 @@
     var err = document.getElementById('gateErr');
     var timer = document.getElementById('gateTimer');
     var secs = document.getElementById('gateSecs');
+    var expiredIv = null;
     if (!gate) return;
 
     var USED_KEY = 'ummu-gate-used';
@@ -2042,8 +2044,20 @@
     function showExpired() {
       if (title) title.textContent = 'Locked';
       if (msg) msg.textContent = 'Please wait for the day to come.';
-      if (cd) cd.hidden = true;
+      if (cd) cd.hidden = false;
       if (pinWrap) pinWrap.hidden = true;
+      function tick() {
+        var diff = TARGET_UNLOCK - Date.now();
+        if (diff <= 0) { if (cd) cd.textContent = '0d 0h 0m 0s'; return; }
+        var d = Math.floor(diff/86400000);
+        var h = Math.floor(diff/3600000)%24;
+        var m = Math.floor(diff/60000)%60;
+        var sec = Math.floor(diff/1000)%60;
+        if (cd) cd.textContent = d+'d '+h+'h '+m+'m '+sec+'s';
+      }
+      tick();
+      if (expiredIv) clearInterval(expiredIv);
+      expiredIv = setInterval(tick, 1000);
     }
     function showPinOrExpired() {
       if (isExpired()) { showExpired(); }
